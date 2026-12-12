@@ -1,3 +1,4 @@
+import { community } from './routes/community'
 import { BridgeCoordinator } from './durable-objects/BridgeCoordinator'
 import { AuthRateLimitObject } from './durable-objects/AuthRateLimitObject'
 import { SessionObject } from './durable-objects/SessionObject'
@@ -68,6 +69,8 @@ async function routeApi(request: Request, env: Env, url: URL): Promise<Response>
   if (url.pathname === '/api/me/avatar') {
     return avatar(request, env)
   }
+  if (url.pathname === '/api/me/community') return community(request, env)
+  if (url.pathname === '/api/me/store/purchase') return community(request, env, true)
   if (url.pathname === '/api/me/points') {
     return points(request, env)
   }

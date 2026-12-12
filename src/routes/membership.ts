@@ -34,7 +34,7 @@ export async function membershipCatalog(request: Request, env: Env): Promise<Res
     capability: 'membership.read',
     operation: 'membership.menu',
     serverId: env.MEMBERSHIP_SERVER_ID,
-    payload: { playerUuid: PUBLIC_PRICING_PLAYER_UUID },
+    payload: { playerUuid: (await readSession(request, env))?.playerUuid ?? PUBLIC_PRICING_PLAYER_UUID },
     timeoutMs: 5_000,
   })
   const menuEnvelope = await readEnvelope(menuResponse)
@@ -96,7 +96,7 @@ function validateMenuCatalog(value: Record<string, unknown>): Record<string, unk
 export async function applyMembershipDiscount(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return apiError(405,'METHOD_NOT_ALLOWED','Method not allowed')
   if (request.headers.get('x-cct-csrf') !== '1') return apiError(403,'CSRF_REQUIRED','CSRF header is required')
-  const playerUuid=PUBLIC_PRICING_PLAYER_UUID
+  const playerUuid=(await readSession(request, env))?.playerUuid ?? PUBLIC_PRICING_PLAYER_UUID
   const limited=await consumeMutationLimit(request,env,`preview:${request.headers.get('CF-Connecting-IP') ?? 'unknown'}`,'membership-discount',30)
   if (limited !== undefined) return limited
   const input: unknown = await request.json().catch(() => null)
@@ -178,7 +178,7 @@ export async function purchaseMembership(request: Request, env: Env): Promise<Re
 
 export async function readMembershipInput(
   request: Request,
-): Promise<{ tierKey: string; months: number; upgradeMode: string; discountCode?: string } | undefined> {
+): Promise<{ tierKey: string; months: number; upgradeMode: string; discountCode?: string; confirmedPrice?: number } | undefined> {
   try {
     const text = await request.text()
     if (text.length === 0 || text.length > 2_048) {
@@ -195,6 +195,7 @@ export async function readMembershipInput(
     }
     if (value.discountCode !== undefined && value.discountCode !== null && (typeof value.discountCode !== 'string' || !/^[\p{L}\p{N}_-]{1,32}$/u.test(value.discountCode.normalize('NFC')))) return undefined
     return {
+      ...(Number.isSafeInteger(value.confirmedPrice) ? { confirmedPrice: value.confirmedPrice as number } : {}),
       ...(typeof value.discountCode === 'string' ? { discountCode: value.discountCode.normalize('NFC').toUpperCase() } : {}),
       tierKey: value.tierKey,
       months: value.months as number,
@@ -286,6 +287,8 @@ function validateTier(value: Record<string, unknown>): Record<string, unknown> |
     durationDays: value.durationDays,
     pricePoints: value.pricePoints,
     displayMaterial: value.displayMaterial,
+    bindingRequired: value.bindingRequired !== false,
+    allowTemporary: value.allowTemporary === true,
     benefits: value.benefits,
   }
 }

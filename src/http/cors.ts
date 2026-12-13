@@ -26,7 +26,7 @@ export function applyCors(response: Response, request: Request, env: Env): Respo
   headers.set('access-control-allow-origin', origin)
   headers.set('access-control-allow-credentials', 'true')
   headers.set('access-control-allow-methods', 'GET, POST, OPTIONS')
-  headers.set('access-control-allow-headers', 'content-type, x-idempotency-key, x-cct-csrf')
+  headers.set('access-control-allow-headers', 'content-type, x-idempotency-key, x-cct-csrf, authorization')
   headers.append('vary', 'Origin')
   return new Response(response.body, {
     status: response.status,
@@ -37,4 +37,24 @@ export function applyCors(response: Response, request: Request, env: Env): Respo
 
 function allowedOrigins(env: Env): Set<string> {
   return new Set(env.CCT_ALLOWED_ORIGINS.split(',').map(value => value.trim()).filter(Boolean))
+}
+
+export function isCrossSiteOrigin(request: Request, env: Env): boolean {
+  const origin = request.headers.get('origin')
+  if (origin === null || !allowedOrigins(env).has(origin)) {
+    return false
+  }
+  try {
+    const originHost = new URL(origin).hostname.toLowerCase()
+    const requestHost = new URL(request.url).hostname.toLowerCase()
+    return baseDomain(originHost) !== baseDomain(requestHost)
+  } catch {
+    return false
+  }
+}
+
+function baseDomain(hostname: string): string {
+  const parts = hostname.split('.').filter(Boolean)
+  if (parts.length <= 2) return hostname
+  return parts.slice(-2).join('.')
 }

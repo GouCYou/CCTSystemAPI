@@ -1,4 +1,5 @@
 import type { Env } from '../env'
+import { isCrossSiteOrigin } from '../http/cors'
 import { apiError, jsonResponse } from '../http/json'
 import {
   clearSessionCookie,
@@ -91,8 +92,12 @@ export async function login(request: Request, env: Env): Promise<Response> {
     return apiError(503, 'SESSION_CREATE_FAILED', 'Session could not be created', true)
   }
 
-  const response = jsonResponse({ ok: true, data: { displayName } })
-  response.headers.set('set-cookie', createSessionCookie(token, ttlSeconds, input.rememberMe ?? true))
+  const crossSite = isCrossSiteOrigin(request, env)
+  const response = jsonResponse({
+    ok: true,
+    data: crossSite ? { displayName, sessionToken: token } : { displayName },
+  })
+  response.headers.set('set-cookie', createSessionCookie(token, ttlSeconds, input.rememberMe ?? true, crossSite))
   return response
 }
 
@@ -105,7 +110,7 @@ export async function logout(request: Request, env: Env): Promise<Response> {
     await env.SESSIONS.getByName(token).fetch('https://session.internal/', { method: 'DELETE' })
   }
   const response = new Response(null, { status: 204 })
-  response.headers.set('set-cookie', clearSessionCookie())
+  response.headers.set('set-cookie', clearSessionCookie(isCrossSiteOrigin(request, env)))
   response.headers.set('cache-control', 'no-store')
   return response
 }

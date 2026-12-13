@@ -18,7 +18,7 @@
   },
   "vars": {
     "CCT_NETWORK_ID": "cct-main",
-    "CCT_ALLOWED_ORIGINS": "https://cctstudio.cn,https://www.cctstudio.cn",
+    "CCT_ALLOWED_ORIGINS": "https://cctstudio.cn,https://www.cctstudio.cn,https://goucyou.github.io",
     "EXCHANGE_SOURCE_SERVERS_JSON": "{\"survival_coins\":\"survival\"}",
     "MEMBERSHIP_SERVER_ID": "lobby",
     "AUTH_SERVER_ID": "login",

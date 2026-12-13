@@ -34,11 +34,15 @@ export async function serverStatus(request: Request, env: Env): Promise<Response
   if (servers.some(value => value === undefined)) {
     return invalidResponse()
   }
+  const entryLatencyMs = nonNegativeInteger(envelope.data.entryLatencyMs)
+    ? envelope.data.entryLatencyMs
+    : undefined
+  const fallbackLatencyMs = Math.max(0, Date.now() - startedAt - 150)
   return jsonResponse({
     ok: true,
     data: {
       onlinePlayers: envelope.data.onlinePlayers,
-      latencyMs: Math.max(0, Date.now() - startedAt),
+      latencyMs: entryLatencyMs ?? fallbackLatencyMs,
       servers,
     },
   })

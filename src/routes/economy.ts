@@ -311,7 +311,7 @@ async function readExchangeInput(
       || !SOURCE_ID.test(value.sourceId)
       || !Number.isSafeInteger(value.requestedPoints)
       || (value.requestedPoints as number) < 1
-      || (value.requestedPoints as number) > 300) {
+      || (value.requestedPoints as number) > 500) {
       return undefined
     }
     return { sourceId: value.sourceId, requestedPoints: value.requestedPoints as number }

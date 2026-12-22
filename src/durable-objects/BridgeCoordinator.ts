@@ -287,6 +287,15 @@ export class BridgeCoordinator {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(call),
     }))
+    const exchangeServerId = resolveNodeExchangeServer(capability, operation, frame.payload, this.env)
+    if (capability === 'exchange.execute' && exchangeServerId === null) {
+      this.sendNodeCallError(sourceSocket, source, requestId, {
+        code: 'EXCHANGE_SOURCE_INVALID',
+        message: 'Exchange source is unavailable',
+        retryable: false,
+      })
+      return
+    }
     const forwarded = gameDiscord
       ? await gameDiscordCommand(this.env, operation, frame.payload, payload => forward({
         capability, operation: operation === 'discord.game.unbind' ? 'account.discord.unbind' : 'account.discord.bind',
@@ -294,8 +303,9 @@ export class BridgeCoordinator {
       }))
       : await forward({
         capability, operation,
-        // Game-originated membership calls use the same authority as the website.
+        // Game-originated membership and exchange calls use the same authority routing as the website.
         ...(capability.startsWith('membership.') ? { serverId: this.env.MEMBERSHIP_SERVER_ID } : {}),
+        ...(exchangeServerId !== undefined ? { serverId: exchangeServerId } : {}),
         ...(typeof idempotencyKey === 'string' ? { idempotencyKey } : {}),
         payload: frame.payload ?? null, timeoutMs,
       })
@@ -506,5 +516,34 @@ function isAllowedNodeCall(capability: string, operation: string): boolean {
       && ['membership.catalog', 'membership.summary', 'membership.menu', 'membership.quote'].includes(operation))
     || (capability === 'membership.mutate'
       && ['membership.purchase', 'membership.social-binding-reward', 'membership.admin'].includes(operation))
-    || (capability === 'exchange.execute' && operation === 'economy.social-binding-reward')
+    || (capability === 'exchange.execute'
+      && ['exchange.quote', 'exchange.execute', 'economy.social-binding-reward'].includes(operation))
+}
+
+function resolveNodeExchangeServer(
+  capability: string,
+  operation: string,
+  payload: unknown,
+  env: Env,
+): string | null | undefined {
+  if (capability !== 'exchange.execute') return undefined
+  let mapping: Record<string, string> = {}
+  try {
+    const parsed: unknown = JSON.parse(env.EXCHANGE_SOURCE_SERVERS_JSON)
+    if (isRecord(parsed)) {
+      mapping = Object.fromEntries(
+        Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+      )
+    }
+  } catch {
+    mapping = {}
+  }
+  if (operation === 'economy.social-binding-reward') {
+    return mapping.survival_coins ?? 'survival'
+  }
+  if (!isRecord(payload) || typeof payload.sourceId !== 'string') {
+    return null
+  }
+  const serverId = mapping[payload.sourceId]
+  return typeof serverId === 'string' && /^[a-z0-9][a-z0-9_-]{1,63}$/.test(serverId) ? serverId : null
 }

@@ -20,7 +20,6 @@ import { accountSecurity, changePassword, emailUnavailable } from './routes/secu
 import { discordAuthorize, discordCallback, discordUnbind } from './routes/discord'
 import { qqBindStart, qqUnbind } from './routes/qq'
 import { WebsiteContent, publicAnnouncements } from './routes/content'
-import { adminRoute } from './routes/admin'
 import {
   authenticateBridgeUpgrade,
   BridgeAuthenticationError,
@@ -38,6 +37,7 @@ export default {
     if (url.pathname === '/internal/minecraft/connect') {
       return connectMinecraftNode(request, env)
     }
+    if (url.pathname.startsWith('/api/admin/')) return apiError(404, 'NOT_FOUND', 'Not found')
     if (url.pathname.startsWith('/api/')) {
       if (request.method === 'OPTIONS') {
         return preflight(request, env)
@@ -54,9 +54,6 @@ export default {
 
 async function routeApi(request: Request, env: Env, url: URL): Promise<Response> {
   if (request.method === 'GET' && url.pathname === '/api/content/announcements') return publicAnnouncements(env)
-  if (url.pathname.startsWith('/api/admin/')) {
-    return adminRoute(request, env, url)
-  }
   if (url.pathname === '/api/auth/login') {
     return login(request, env)
   }

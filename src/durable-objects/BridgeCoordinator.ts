@@ -305,7 +305,7 @@ export class BridgeCoordinator {
         capability, operation,
         // Game-originated membership and exchange calls use the same authority routing as the website.
         ...(capability.startsWith('membership.') ? { serverId: this.env.MEMBERSHIP_SERVER_ID } : {}),
-        ...(exchangeServerId !== undefined ? { serverId: exchangeServerId } : {}),
+        ...(typeof exchangeServerId === 'string' ? { serverId: exchangeServerId } : {}),
         ...(typeof idempotencyKey === 'string' ? { idempotencyKey } : {}),
         payload: frame.payload ?? null, timeoutMs,
       })
